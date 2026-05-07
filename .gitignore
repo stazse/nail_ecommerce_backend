@@ -1,0 +1,26 @@
+# Go build outputs
+*.exe
+*.dll
+*.so
+*.dylib
+*.o
+*.a
+
+# Go test files
+*.test
+
+# Go module files
+go.sum
+
+# SQLite database files
+*.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Log files
+*.log
