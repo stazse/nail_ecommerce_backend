@@ -1,8 +1,10 @@
 package user
 
 import (
+	"nail_ecommerce_backend/api/response"
 	"nail_ecommerce_backend/database"
 	"nail_ecommerce_backend/database/models"
+	"nail_ecommerce_backend/middleware"
 	"net/http"
 	"strconv"
 	"time"
@@ -13,66 +15,94 @@ import (
 
 // Register 用户注册
 func Register(c *gin.Context) {
-	var user models.User
-	if err := c.ShouldBindJSON(&user); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+	var input struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+		Nickname string `json:"nickname"`
+		Phone    string `json:"phone"`
+		Email    string `json:"email"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.Error(c, http.StatusBadRequest, 400, "请求参数错误")
+		return
+	}
+	if len(input.Username) < 3 {
+		response.Error(c, http.StatusBadRequest, 400, "用户名至少3个字符")
+		return
+	}
+	if len(input.Password) < 6 {
+		response.Error(c, http.StatusBadRequest, 400, "密码至少6个字符")
 		return
 	}
 
+	user := models.User{
+		Username: input.Username,
+		Password: input.Password,
+		Nickname: input.Nickname,
+		Phone:    input.Phone,
+		Email:    input.Email,
+	}
 	if err := CreateUser(&user); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Registration failed"})
+		response.Error(c, http.StatusInternalServerError, 500, "注册失败，用户名可能已存在")
 		return
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Registration successful"})
+	response.SuccessWithMsg(c, "注册成功", nil)
 }
 
 // Login 用户登录
 func Login(c *gin.Context) {
-	var user models.User
-	if err := c.ShouldBindJSON(&user); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+	var input struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.Error(c, http.StatusBadRequest, 400, "请求参数错误")
 		return
 	}
 
-	storedUser, err := GetUserByUsername(user.Username)
+	storedUser, err := GetUserByUsername(input.Username)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Login failed"})
+		response.Error(c, http.StatusUnauthorized, 401, "用户名或密码错误")
 		return
 	}
 
-	// 检查用户是否已启用
 	if !storedUser.Enabled {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Account is disabled"})
+		response.Error(c, http.StatusUnauthorized, 403, "账号已被禁用")
 		return
 	}
 
-	// 使用 bcrypt 验证密码
-	if !CheckPassword(storedUser.Password, user.Password) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Login failed"})
+	if !CheckPassword(storedUser.Password, input.Password) {
+		response.Error(c, http.StatusUnauthorized, 401, "用户名或密码错误")
 		return
 	}
 
-	// 更新登录信息
+	token, err := middleware.GenerateToken(storedUser.ID, storedUser.Username, storedUser.Role)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, 500, "生成令牌失败")
+		return
+	}
+
 	updateLoginInfo(storedUser.ID, c.ClientIP())
 
-	// 返回用户信息（包含角色）
-	c.JSON(http.StatusOK, gin.H{
-		"message": "Login successful",
+	response.Success(c, gin.H{
+		"token": token,
 		"user": gin.H{
 			"id":       storedUser.ID,
 			"username": storedUser.Username,
+			"nickname": storedUser.Nickname,
+			"phone":    storedUser.Phone,
+			"email":    storedUser.Email,
 			"role":     storedUser.Role,
+			"avatar":   storedUser.Avatar,
 		},
 	})
 }
 
-// GetAllUsers 获取所有用户（管理员）- 支持分页和搜索
+// GetAllUsers 获取所有用户（管理员）
 func GetAllUsers(c *gin.Context) {
 	var users []models.User
 	var total int64
 
-	// 获取分页参数
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	size, _ := strconv.Atoi(c.DefaultQuery("size", "10"))
 	if page < 1 {
@@ -85,10 +115,8 @@ func GetAllUsers(c *gin.Context) {
 		size = 100
 	}
 
-	// 直接从数据库表查询
 	query := database.DB.Table("users")
 
-	// 搜索条件
 	if username := c.Query("username"); username != "" {
 		query = query.Where("username LIKE ?", "%"+username+"%")
 	}
@@ -102,17 +130,14 @@ func GetAllUsers(c *gin.Context) {
 		query = query.Where("email LIKE ?", "%"+email+"%")
 	}
 
-	// 获取总数
 	query.Count(&total)
 
-	// 分页查询
 	err := query.Offset((page - 1) * size).Limit(size).Scan(&users).Error
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get users"})
+		response.Error(c, http.StatusInternalServerError, 500, "获取用户列表失败")
 		return
 	}
 
-	// 统一格式化时间
 	for i := range users {
 		if users[i].LastLoginAt != "" {
 			if t, err := time.Parse(time.RFC3339, users[i].LastLoginAt); err == nil {
@@ -121,8 +146,8 @@ func GetAllUsers(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"data":  users,
+	response.Success(c, gin.H{
+		"list":  users,
 		"total": total,
 		"page":  page,
 		"size":  size,
@@ -131,84 +156,50 @@ func GetAllUsers(c *gin.Context) {
 
 // AddUser 新增用户（管理员）
 func AddUser(c *gin.Context) {
-	var user models.User
-	if err := c.ShouldBindJSON(&user); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+	var input struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+		Nickname string `json:"nickname"`
+		Phone    string `json:"phone"`
+		Email    string `json:"email"`
+		Role     string `json:"role"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.Error(c, http.StatusBadRequest, 400, "请求参数错误")
+		return
+	}
+	if len(input.Username) < 3 {
+		response.Error(c, http.StatusBadRequest, 400, "用户名至少3个字符")
+		return
+	}
+	if len(input.Password) < 6 {
+		response.Error(c, http.StatusBadRequest, 400, "密码至少6个字符")
 		return
 	}
 
-	// 密码哈希
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to hash password"})
+		response.Error(c, http.StatusInternalServerError, 500, "密码加密失败")
 		return
 	}
-	user.Password = string(hashedPassword)
+
+	user := models.User{
+		Username: input.Username,
+		Password: string(hashedPassword),
+		Nickname: input.Nickname,
+		Phone:    input.Phone,
+		Email:    input.Email,
+		Role:     input.Role,
+	}
+	if input.Role == "" {
+		user.Role = "user"
+	}
 
 	if err := database.DB.Create(&user).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create user"})
+		response.Error(c, http.StatusInternalServerError, 500, "创建用户失败，用户名可能已存在")
 		return
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "User created successfully"})
-}
-
-// ResetPassword 重置密码（管理员）
-func ResetPassword(c *gin.Context) {
-	userID := c.Param("id")
-	var user models.User
-
-	if err := database.DB.First(&user, userID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
-		return
-	}
-
-	// 设置默认密码
-	defaultPassword := "123456"
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(defaultPassword), bcrypt.DefaultCost)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to hash password"})
-		return
-	}
-
-	user.Password = string(hashedPassword)
-	if err := database.DB.Save(&user).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to reset password"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Password reset successfully"})
-}
-
-// SetUserEnable 设置用户启用状态
-func SetUserEnable(c *gin.Context) {
-	var req struct {
-		ID     uint `json:"ID"`
-		Enable int  `json:"enable"`
-	}
-
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": -1, "msg": "参数错误"})
-		return
-	}
-
-	// 将 1/2 转换为 true/false
-	enabled := req.Enable == 1
-
-	// 使用原生 SQL 更新
-	result := database.DB.Exec("UPDATE users SET enabled = ? WHERE id = ?", enabled, req.ID)
-
-	if result.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": -1, "msg": "设置失败"})
-		return
-	}
-
-	if result.RowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"code": -1, "msg": "用户不存在"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"code": 0, "msg": "设置成功"})
+	response.SuccessWithMsg(c, "用户创建成功", nil)
 }
 
 // UpdateUser 更新用户信息（管理员）
@@ -222,47 +213,97 @@ func UpdateUser(c *gin.Context) {
 		Role     string `json:"role"`
 		Enabled  bool   `json:"enabled"`
 	}
-
 	if err := c.ShouldBindJSON(&updateData); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		response.Error(c, http.StatusBadRequest, 400, "请求参数错误")
 		return
 	}
 
-	// 使用 Table 直接更新指定字段
-	result := database.DB.Table("users").Where("id = ?", updateData.ID).Updates(map[string]interface{}{
-		"enabled": updateData.Enabled,
-	})
+	updates := map[string]interface{}{}
+	if updateData.Username != "" {
+		updates["username"] = updateData.Username
+	}
+	updates["nickname"] = updateData.Nickname
+	updates["phone"] = updateData.Phone
+	updates["email"] = updateData.Email
+	if updateData.Role != "" {
+		updates["role"] = updateData.Role
+	}
+	updates["enabled"] = updateData.Enabled
 
+	result := database.DB.Table("users").Where("id = ?", updateData.ID).Updates(updates)
 	if result.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update user"})
+		response.Error(c, http.StatusInternalServerError, 500, "更新用户失败")
 		return
 	}
-
 	if result.RowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		response.Error(c, http.StatusNotFound, 404, "用户不存在")
 		return
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "User updated successfully"})
+	response.SuccessWithMsg(c, "用户更新成功", nil)
 }
 
 // DeleteUser 删除用户（管理员）
 func DeleteUser(c *gin.Context) {
 	userID := c.Param("id")
-	err := database.DB.Delete(&models.User{}, userID).Error
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete user"})
+	result := database.DB.Delete(&models.User{}, userID)
+	if result.Error != nil {
+		response.Error(c, http.StatusInternalServerError, 500, "删除用户失败")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "User deleted successfully"})
+	if result.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, 404, "用户不存在")
+		return
+	}
+	response.SuccessWithMsg(c, "用户删除成功", nil)
 }
 
-// updateLoginInfo 更新用户登录信息
-func updateLoginInfo(userID uint, ip string) {
-	database.DB.Model(&models.User{}).Where("id = ?", userID).Updates(models.User{
-		LastLoginAt: time.Now().Format("2006-01-02 15:04"),
-		LastLoginIP: ip,
-	})
+// ResetPassword 重置密码（管理员）
+func ResetPassword(c *gin.Context) {
+	userID := c.Param("id")
+	var user models.User
+
+	if err := database.DB.First(&user, userID).Error; err != nil {
+		response.Error(c, http.StatusNotFound, 404, "用户不存在")
+		return
+	}
+
+	defaultPassword := "123456"
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(defaultPassword), bcrypt.DefaultCost)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, 500, "密码加密失败")
+		return
+	}
+
+	user.Password = string(hashedPassword)
+	if err := database.DB.Save(&user).Error; err != nil {
+		response.Error(c, http.StatusInternalServerError, 500, "重置密码失败")
+		return
+	}
+	response.SuccessWithMsg(c, "密码已重置为123456", nil)
+}
+
+// SetUserEnable 设置用户启用状态
+func SetUserEnable(c *gin.Context) {
+	var req struct {
+		ID     uint `json:"ID"`
+		Enable int  `json:"enable"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, 400, "参数错误")
+		return
+	}
+
+	enabled := req.Enable == 1
+	result := database.DB.Exec("UPDATE users SET enabled = ? WHERE id = ?", enabled, req.ID)
+	if result.Error != nil {
+		response.Error(c, http.StatusInternalServerError, 500, "设置失败")
+		return
+	}
+	if result.RowsAffected == 0 {
+		response.Error(c, http.StatusNotFound, 404, "用户不存在")
+		return
+	}
+	response.SuccessWithMsg(c, "设置成功", nil)
 }
 
 // SetUserRole 设置用户角色
@@ -271,30 +312,33 @@ func SetUserRole(c *gin.Context) {
 		ID   uint   `json:"ID"`
 		Role string `json:"role"`
 	}
-
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		response.Error(c, http.StatusBadRequest, 400, "请求参数错误")
 		return
 	}
 
-	// 验证角色值
 	if req.Role != "user" && req.Role != "admin" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid role"})
+		response.Error(c, http.StatusBadRequest, 400, "无效的角色")
 		return
 	}
 
-	// 使用原生 SQL 更新角色
 	result := database.DB.Exec("UPDATE users SET role = ? WHERE id = ?", req.Role, req.ID)
-
 	if result.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update role"})
+		response.Error(c, http.StatusInternalServerError, 500, "更新角色失败")
 		return
 	}
-
 	if result.RowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		response.Error(c, http.StatusNotFound, 404, "用户不存在")
 		return
 	}
+	response.SuccessWithMsg(c, "角色更新成功", nil)
+}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Role updated successfully"})
+// updateLoginInfo 更新用户登录信息
+func updateLoginInfo(userID uint, ip string) {
+	now := time.Now().Format("2006-01-02 15:04")
+	database.DB.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
+		"last_login_at": now,
+		"last_login_ip": ip,
+	})
 }

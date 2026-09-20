@@ -1,95 +1,99 @@
 <template>
-  <div class="admin-login-container">
-    <h1>管理员登录</h1>
-    <form @submit.prevent="handleSubmit">
-      <div class="form-group">
-        <label>用户名</label>
-        <input v-model="form.username" type="text" placeholder="请输入用户名" />
+  <div class="admin-login-page">
+    <el-card class="admin-login-card" shadow="always">
+      <template #header>
+        <h2 class="card-title">管理员登录</h2>
+      </template>
+      <el-form :model="form" :rules="rules" ref="formRef" label-position="top">
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="form.username" placeholder="请输入管理员账号" :prefix-icon="User" />
+        </el-form-item>
+        <el-form-item label="密码" prop="password">
+          <el-input v-model="form.password" type="password" placeholder="请输入密码" show-password :prefix-icon="Lock" />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="loading" @click="handleLogin" style="width: 100%">
+            管理员登录
+          </el-button>
+        </el-form-item>
+      </el-form>
+      <div class="card-footer">
+        <router-link to="/">返回首页</router-link>
       </div>
-      <div class="form-group">
-        <label>密码</label>
-        <input v-model="form.password" type="password" placeholder="请输入密码" />
-      </div>
-      <button type="submit">登录</button>
-    </form>
-    <p v-if="message" :class="messageType">{{ message }}</p>
+    </el-card>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { login } from '../api/user'
+import { ref, reactive } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { User, Lock } from '@element-plus/icons-vue'
+import { useUserStore } from '@/store/models/user'
 
-const form = ref({
+const router = useRouter()
+const userStore = useUserStore()
+const formRef = ref(null)
+const loading = ref(false)
+
+const form = reactive({
   username: '',
   password: ''
 })
 
-const message = ref('')
-const messageType = ref('success')
+const rules = {
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+}
 
-const handleSubmit = async () => {
+async function handleLogin() {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  loading.value = true
   try {
-    const response = await login(form.value)
-    if (response.user && response.user.role === 'admin') {
-      localStorage.setItem('token', 'admin_token')
-      localStorage.setItem('role', 'admin')
-      window.location.href = '/admin'
-    } else {
-      message.value = '非管理员账号'
-      messageType.value = 'error'
+    const res = await userStore.login({ ...form })
+    if (res.code === 0) {
+      if (res.data?.user?.role !== 'admin') {
+        ElMessage.error('非管理员账号')
+        userStore.logout()
+        return
+      }
+      ElMessage.success('登录成功')
+      router.push('/admin')
     }
-  } catch (error) {
-    message.value = '登录失败，请检查用户名和密码'
-    messageType.value = 'error'
+  } finally {
+    loading.value = false
   }
 }
 </script>
 
 <style scoped>
-.admin-login-container {
-  max-width: 400px;
-  margin: 100px auto;
-  padding: 30px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
+.admin-login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 
-.form-group {
-  margin-bottom: 15px;
+.admin-login-card {
+  width: 400px;
+  border-radius: 12px;
 }
 
-.form-group label {
-  display: block;
-  margin-bottom: 5px;
+.card-title {
+  text-align: center;
+  margin: 0;
+  color: #667eea;
 }
 
-.form-group input {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+.card-footer {
+  text-align: center;
+  font-size: 14px;
 }
 
-button {
-  width: 100%;
-  padding: 10px;
-  background-color: #3498db;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-button:hover {
-  background-color: #2980b9;
-}
-
-.success {
-  color: green;
-}
-
-.error {
-  color: red;
+.card-footer a {
+  color: #667eea;
 }
 </style>

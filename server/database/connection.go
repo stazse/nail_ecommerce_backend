@@ -1,7 +1,9 @@
 package database
 
 import (
+	"nail_ecommerce_backend/config"
 	"nail_ecommerce_backend/database/models"
+
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -10,8 +12,7 @@ import (
 var DB *gorm.DB
 
 func InitDB() {
-	// SQLite 使用文件路径作为 DSN，数据库文件会自动创建
-	dsn := "ecommerce.db"
+	dsn := config.AppConfig.DBPath
 	var err error
 	DB, err = gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	if err != nil {

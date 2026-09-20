@@ -1,40 +1,40 @@
-const state = {
-    token: null
-}
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import { login as loginApi, register as registerApi } from '@/api/user'
 
-const mutations = {
-    SET_TOKEN(state, token) {
-        state.token = token
+export const useUserStore = defineStore('user', () => {
+  const token = ref(localStorage.getItem('token') || '')
+  const userInfo = ref(JSON.parse(localStorage.getItem('userInfo') || 'null'))
+
+  const isLoggedIn = computed(() => !!token.value)
+  const isAdmin = computed(() => userInfo.value?.role === 'admin')
+
+  function setAuth(tokenStr, user) {
+    token.value = tokenStr
+    userInfo.value = user
+    localStorage.setItem('token', tokenStr)
+    localStorage.setItem('userInfo', JSON.stringify(user))
+  }
+
+  function logout() {
+    token.value = ''
+    userInfo.value = null
+    localStorage.removeItem('token')
+    localStorage.removeItem('userInfo')
+  }
+
+  async function login(credentials) {
+    const res = await loginApi(credentials)
+    if (res.code === 0 && res.data) {
+      setAuth(res.data.token, res.data.user)
     }
-}
+    return res
+  }
 
-const actions = {
-    async register({ commit }, data) {
-        try {
-            const response = await register(data)
-            if (response.data.message === 'Registration successful') {
-                // 这里可以处理注册成功后的逻辑，如登录
-            }
-        } catch (error) {
-            console.error('Register error:', error)
-        }
-    },
-    async login({ commit }, data) {
-        try {
-            const response = await login(data)
-            if (response.data.message === 'Login successful') {
-                // 假设登录成功返回token，设置到state
-                commit('SET_TOKEN', response.data.token)
-            }
-        } catch (error) {
-            console.error('Login error:', error)
-        }
-    }
-}
+  async function register(data) {
+    const res = await registerApi(data)
+    return res
+  }
 
-export default {
-    namespaced: true,
-    state,
-    mutations,
-    actions
-}
+  return { token, userInfo, isLoggedIn, isAdmin, setAuth, logout, login, register }
+})

@@ -1,107 +1,95 @@
 <template>
-  <div class="login-container">
-    <h1>用户登录</h1>
-    <form @submit.prevent="handleSubmit">
-      <div class="form-group">
-        <label>用户名</label>
-        <input v-model="form.username" type="text" placeholder="请输入用户名" />
+  <div class="login-page">
+    <el-card class="login-card" shadow="always">
+      <template #header>
+        <h2 class="card-title">用户登录</h2>
+      </template>
+      <el-form :model="form" :rules="rules" ref="formRef" label-position="top">
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="form.username" placeholder="请输入用户名" :prefix-icon="User" />
+        </el-form-item>
+        <el-form-item label="密码" prop="password">
+          <el-input v-model="form.password" type="password" placeholder="请输入密码" show-password :prefix-icon="Lock" />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="loading" @click="handleLogin" style="width: 100%">
+            登录
+          </el-button>
+        </el-form-item>
+      </el-form>
+      <div class="card-footer">
+        <span>还没有账号？</span>
+        <router-link to="/register">立即注册</router-link>
       </div>
-      <div class="form-group">
-        <label>密码</label>
-        <input v-model="form.password" type="password" placeholder="请输入密码" />
-      </div>
-      <button type="submit">登录</button>
-    </form>
-    <p v-if="message" :class="messageType">{{ message }}</p>
-    <p class="register-link">
-      还没有账号？<router-link to="/register">立即注册</router-link>
-    </p>
+    </el-card>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { login } from '../api/user'
+import { ref, reactive } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { User, Lock } from '@element-plus/icons-vue'
+import { useUserStore } from '@/store/models/user'
 
-const form = ref({
+const router = useRouter()
+const userStore = useUserStore()
+const formRef = ref(null)
+const loading = ref(false)
+
+const form = reactive({
   username: '',
   password: ''
 })
 
-const message = ref('')
-const messageType = ref('success')
+const rules = {
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+}
 
-const handleSubmit = async () => {
+async function handleLogin() {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  loading.value = true
   try {
-    await login(form.value)
-    message.value = '登录成功!'
-    messageType.value = 'success'
-    window.location.href = '/'
-  } catch (error) {
-    message.value = '登录失败，请检查用户名和密码'
-    messageType.value = 'error'
+    const res = await userStore.login({ ...form })
+    if (res.code === 0) {
+      ElMessage.success('登录成功')
+      router.push('/')
+    }
+  } finally {
+    loading.value = false
   }
 }
 </script>
 
 <style scoped>
-.login-container {
-  max-width: 400px;
-  margin: 50px auto;
-  padding: 20px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
+.login-page {
+  min-height: calc(100vh - 200px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.form-group {
-  margin-bottom: 15px;
+.login-card {
+  width: 400px;
+  border-radius: 12px;
 }
 
-.form-group label {
-  display: block;
-  margin-bottom: 5px;
-}
-
-.form-group input {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-}
-
-button {
-  width: 100%;
-  padding: 10px;
-  background-color: #3498db;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  margin-bottom: 15px;
-}
-
-button:hover {
-  background-color: #2980b9;
-}
-
-.success {
-  color: green;
-}
-
-.error {
-  color: red;
-}
-
-.register-link {
+.card-title {
   text-align: center;
+  margin: 0;
+  color: #ff69b4;
 }
 
-.register-link a {
-  color: #3498db;
-  text-decoration: none;
+.card-footer {
+  text-align: center;
+  font-size: 14px;
+  color: #999;
 }
 
-.register-link a:hover {
-  text-decoration: underline;
+.card-footer a {
+  color: #ff69b4;
 }
 </style>
