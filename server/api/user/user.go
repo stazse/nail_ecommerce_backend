@@ -67,7 +67,7 @@ func Login(c *gin.Context) {
 	}
 
 	if !storedUser.Enabled {
-		response.Error(c, http.StatusUnauthorized, 403, "账号已被禁用")
+		response.Error(c, http.StatusForbidden, 403, "账号已被禁用")
 		return
 	}
 
@@ -194,6 +194,10 @@ func AddUser(c *gin.Context) {
 	if input.Role == "" {
 		user.Role = "user"
 	}
+	if user.Role != "user" && user.Role != "admin" {
+		response.Error(c, http.StatusBadRequest, 400, "无效的角色")
+		return
+	}
 
 	if err := database.DB.Create(&user).Error; err != nil {
 		response.Error(c, http.StatusInternalServerError, 500, "创建用户失败，用户名可能已存在")
@@ -211,7 +215,7 @@ func UpdateUser(c *gin.Context) {
 		Phone    string `json:"phone"`
 		Email    string `json:"email"`
 		Role     string `json:"role"`
-		Enabled  bool   `json:"enabled"`
+		Enabled  *bool  `json:"enabled"`
 	}
 	if err := c.ShouldBindJSON(&updateData); err != nil {
 		response.Error(c, http.StatusBadRequest, 400, "请求参数错误")
@@ -220,15 +224,25 @@ func UpdateUser(c *gin.Context) {
 
 	updates := map[string]interface{}{}
 	if updateData.Username != "" {
+		if len(updateData.Username) < 3 {
+			response.Error(c, http.StatusBadRequest, 400, "用户名至少3个字符")
+			return
+		}
 		updates["username"] = updateData.Username
 	}
 	updates["nickname"] = updateData.Nickname
 	updates["phone"] = updateData.Phone
 	updates["email"] = updateData.Email
 	if updateData.Role != "" {
+		if updateData.Role != "user" && updateData.Role != "admin" {
+			response.Error(c, http.StatusBadRequest, 400, "无效的角色")
+			return
+		}
 		updates["role"] = updateData.Role
 	}
-	updates["enabled"] = updateData.Enabled
+	if updateData.Enabled != nil {
+		updates["enabled"] = *updateData.Enabled
+	}
 
 	result := database.DB.Table("users").Where("id = ?", updateData.ID).Updates(updates)
 	if result.Error != nil {
@@ -245,6 +259,10 @@ func UpdateUser(c *gin.Context) {
 // DeleteUser 删除用户（管理员）
 func DeleteUser(c *gin.Context) {
 	userID := c.Param("id")
+	if strconv.FormatUint(uint64(c.GetUint("userID")), 10) == userID {
+		response.Error(c, http.StatusBadRequest, 400, "不能删除当前登录的管理员")
+		return
+	}
 	result := database.DB.Delete(&models.User{}, userID)
 	if result.Error != nil {
 		response.Error(c, http.StatusInternalServerError, 500, "删除用户失败")
@@ -261,14 +279,20 @@ func DeleteUser(c *gin.Context) {
 func ResetPassword(c *gin.Context) {
 	userID := c.Param("id")
 	var user models.User
+	var input struct {
+		Password string `json:"password"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil || len(input.Password) < 6 {
+		response.Error(c, http.StatusBadRequest, 400, "新密码至少6个字符")
+		return
+	}
 
 	if err := database.DB.First(&user, userID).Error; err != nil {
 		response.Error(c, http.StatusNotFound, 404, "用户不存在")
 		return
 	}
 
-	defaultPassword := "123456"
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(defaultPassword), bcrypt.DefaultCost)
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 	if err != nil {
 		response.Error(c, http.StatusInternalServerError, 500, "密码加密失败")
 		return
@@ -279,7 +303,7 @@ func ResetPassword(c *gin.Context) {
 		response.Error(c, http.StatusInternalServerError, 500, "重置密码失败")
 		return
 	}
-	response.SuccessWithMsg(c, "密码已重置为123456", nil)
+	response.SuccessWithMsg(c, "密码已重置", nil)
 }
 
 // SetUserEnable 设置用户启用状态
@@ -294,6 +318,10 @@ func SetUserEnable(c *gin.Context) {
 	}
 
 	enabled := req.Enable == 1
+	if req.ID == c.GetUint("userID") && !enabled {
+		response.Error(c, http.StatusBadRequest, 400, "不能禁用当前登录的管理员")
+		return
+	}
 	result := database.DB.Exec("UPDATE users SET enabled = ? WHERE id = ?", enabled, req.ID)
 	if result.Error != nil {
 		response.Error(c, http.StatusInternalServerError, 500, "设置失败")
@@ -319,6 +347,10 @@ func SetUserRole(c *gin.Context) {
 
 	if req.Role != "user" && req.Role != "admin" {
 		response.Error(c, http.StatusBadRequest, 400, "无效的角色")
+		return
+	}
+	if req.ID == c.GetUint("userID") && req.Role != "admin" {
+		response.Error(c, http.StatusBadRequest, 400, "不能降低当前登录管理员的权限")
 		return
 	}
 

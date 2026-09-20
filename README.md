@@ -58,7 +58,7 @@ nail_ecommerce_backend/
 
 ### 前置要求
 
-- Go 1.21+
+- Go 1.26.2（以 `server/go.mod` 为准）
 - Node.js 18+
 
 ### 1. 启动后端
@@ -90,6 +90,10 @@ npm run dev
 
 **默认管理员账号**: `admin` / `123456`
 
+默认账号仅用于本地开发。生产环境必须设置 `APP_ENV=production`、`JWT_SECRET` 和强密码
+`ADMIN_PASSWORD`，否则后端会拒绝启动。完整配置项见 `.env.example`（Go 程序读取系统环境变量，
+不会自动加载该文件）。
+
 ### 生产构建
 
 ```bash
@@ -108,6 +112,7 @@ cd ../server && go run .
 | POST | `/api/user/login` | 用户登录（返回 JWT） |
 | GET | `/api/product` | 商品列表（支持 `?page=&size=&status=`） |
 | GET | `/api/product/search` | 搜索商品（`?keyword=xxx`） |
+| GET | `/api/product/:id` | 获取上架商品详情 |
 
 ### 用户接口（需认证 Bearer Token）
 
@@ -132,14 +137,17 @@ cd ../server && go run .
 | POST | `/api/admin/users` | 新增用户 |
 | PUT | `/api/admin/users` | 更新用户 |
 | DELETE | `/api/admin/users/:id` | 删除用户 |
-| POST | `/api/admin/users/:id/reset-password` | 重置密码为 123456 |
+| POST | `/api/admin/users/:id/reset-password` | 重置用户密码 |
 | POST | `/api/admin/users/enable` | 启用/禁用用户 |
 | POST | `/api/admin/users/role` | 设置用户角色 |
 | POST | `/api/admin/products` | 新增商品（支持图片上传） |
+| GET | `/api/admin/products` | 后台商品列表（支持分页和状态筛选） |
 | PUT | `/api/admin/products` | 更新商品 |
 | DELETE | `/api/admin/products/:id` | 删除商品 |
 | POST | `/api/admin/products/:id/status` | 上下架商品 |
 | GET | `/api/admin/orders` | 所有订单 |
+| GET | `/api/admin/orders/:id` | 后台订单详情 |
+| PUT | `/api/admin/orders/:id/status` | 更新订单状态（发货、完成或取消） |
 
 ### 统一响应格式
 
@@ -160,6 +168,7 @@ cd ../server && go run .
 - 购物车管理
 - 订单创建与跟踪
 - 管理员后台（仪表盘、用户管理、商品管理、订单管理）
+- 后台经营分析（销售趋势、订单状态、热销商品、库存预警）
 - 商品图片上传
 - 响应式布局
 - 前后端分离架构

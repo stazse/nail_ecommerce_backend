@@ -1,12 +1,15 @@
 package middleware
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
-	"nail_ecommerce_backend/config"
 	"nail_ecommerce_backend/api/response"
+	"nail_ecommerce_backend/config"
+	"nail_ecommerce_backend/database"
+	"nail_ecommerce_backend/database/models"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -51,6 +54,9 @@ func AuthMiddleware() gin.HandlerFunc {
 
 		claims := &Claims{}
 		token, err := jwt.ParseWithClaims(parts[1], claims, func(token *jwt.Token) (interface{}, error) {
+			if token.Method != jwt.SigningMethodHS256 {
+				return nil, fmt.Errorf("unexpected signing method: %s", token.Method.Alg())
+			}
 			return []byte(config.AppConfig.JWTSecret), nil
 		})
 
@@ -60,9 +66,16 @@ func AuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		c.Set("userID", claims.UserID)
-		c.Set("username", claims.Username)
-		c.Set("role", claims.Role)
+		var user models.User
+		if err := database.DB.Select("id", "username", "role", "enabled").First(&user, claims.UserID).Error; err != nil || !user.Enabled {
+			response.Error(c, http.StatusUnauthorized, 401, "账号不存在或已被禁用")
+			c.Abort()
+			return
+		}
+
+		c.Set("userID", user.ID)
+		c.Set("username", user.Username)
+		c.Set("role", user.Role)
 		c.Next()
 	}
 }

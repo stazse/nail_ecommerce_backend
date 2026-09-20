@@ -21,8 +21,8 @@ export const useCartStore = defineStore('cart', () => {
     }
   }
 
-  async function addToCart(productId, quantity = 1) {
-    const res = await addToCartApi({ product_id: productId, quantity })
+  async function addToCart(productId, quantity = 1, customization = {}) {
+    const res = await addToCartApi({ product_id: productId, quantity, ...customization })
     if (res.code === 0) {
       await fetchCart()
     }

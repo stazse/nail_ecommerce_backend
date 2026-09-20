@@ -21,5 +21,5 @@ func GetAllProducts() ([]models.Product, error) {
 }
 
 func UpdateProductInDB(product *models.Product) error {
-  return database.DB.Save(product).Error
+	return database.DB.Save(product).Error
 }

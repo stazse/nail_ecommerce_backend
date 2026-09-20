@@ -16,6 +16,14 @@ export function cancelOrder(id) {
   return request({ url: `/api/order/${id}/cancel`, method: 'put' })
 }
 
-export function getAllOrders() {
-  return request({ url: '/api/admin/orders', method: 'get' })
+export function getAllOrders(params) {
+  return request({ url: '/api/admin/orders', method: 'get', params })
+}
+
+export function getAdminOrderDetail(id) {
+  return request({ url: `/api/admin/orders/${id}`, method: 'get' })
+}
+
+export function updateOrderStatus(id, status) {
+  return request({ url: `/api/admin/orders/${id}/status`, method: 'put', data: { status } })
 }

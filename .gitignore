@@ -9,9 +9,6 @@
 # Go test files
 *.test
 
-# Go module files
-go.sum
-
 # SQLite database files
 *.db
 

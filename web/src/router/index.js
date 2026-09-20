@@ -17,6 +17,11 @@ const routes = [
     component: () => import('../views/Register.vue')
   },
   {
+    path: '/product/:id',
+    name: 'ProductDetail',
+    component: () => import('../views/ProductDetail.vue')
+  },
+  {
     path: '/cart',
     name: 'Cart',
     component: () => import('../views/Cart.vue'),
@@ -38,6 +43,12 @@ const routes = [
     path: '/profile',
     name: 'Profile',
     component: () => import('../views/Profile.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/nail-profiles',
+    name: 'NailProfiles',
+    component: () => import('../views/NailProfiles.vue'),
     meta: { requiresAuth: true }
   },
   {

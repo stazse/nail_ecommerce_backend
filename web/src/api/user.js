@@ -24,8 +24,8 @@ export function deleteUser(id) {
   return request({ url: `/api/admin/users/${id}`, method: 'delete' })
 }
 
-export function resetPassword(id) {
-  return request({ url: `/api/admin/users/${id}/reset-password`, method: 'post' })
+export function resetPassword(id, data) {
+  return request({ url: `/api/admin/users/${id}/reset-password`, method: 'post', data })
 }
 
 export function setUserEnable(data) {
@@ -36,6 +36,6 @@ export function setUserRole(data) {
   return request({ url: '/api/admin/users/role', method: 'post', data })
 }
 
-export function getDashboardStats() {
-  return request({ url: '/api/admin/dashboard', method: 'get' })
+export function getDashboardStats(params) {
+  return request({ url: '/api/admin/dashboard', method: 'get', params })
 }

@@ -6,7 +6,7 @@ type User struct {
 	CreatedAt   string `json:"created_at"`
 	UpdatedAt   string `json:"updated_at"`
 	Username    string `gorm:"not null;unique" json:"username"`
-	Password    string `gorm:"not null" json:"password"`
+	Password    string `gorm:"not null" json:"-"`
 	Role        string `gorm:"default:'user'" json:"role"`
 	Nickname    string `json:"nickname"`
 	Phone       string `json:"phone"`

@@ -128,7 +128,7 @@ async function handleSubmit() {
 <style scoped>
 .upload-box { width: 100%; }
 .upload-trigger { border: 2px dashed #d9d9d9; border-radius: 6px; padding: 40px; text-align: center; cursor: pointer; color: #999; transition: all 0.2s; min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.upload-trigger:hover { border-color: #ff69b4; color: #ff69b4; }
+.upload-trigger:hover { border-color: var(--brand-primary); color: var(--brand-primary); }
 .preview-box { position: relative; width: 100%; max-width: 300px; }
 .preview-box img { width: 100%; border-radius: 6px; }
 .remove-btn { position: absolute; bottom: 8px; left: 8px; }
