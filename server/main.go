@@ -18,7 +18,13 @@ func main() {
 	// 添加 CORS 中间件
 	r.Use(cors.Default())
 
+	// 禁用末尾斜杠重定向
+  	r.RedirectTrailingSlash = false
+
 	api := r.Group("/api")
+
+	// 添加静态文件服务
+	r.Static("/uploads", "./uploads")
 	{
 		userGroup := api.Group("/user")
 		{
@@ -28,8 +34,8 @@ func main() {
 
 		productGroup := api.Group("/product")
 		{
-			productGroup.POST("/", product.AddProduct)
-			productGroup.GET("/", product.GetProducts)
+			productGroup.POST("", product.AddProduct)
+			productGroup.GET("", product.GetProducts)
 		}
 
 		// 管理员路由

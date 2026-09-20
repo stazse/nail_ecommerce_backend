@@ -19,3 +19,7 @@ func GetAllProducts() ([]models.Product, error) {
 	}
 	return products, nil
 }
+
+func UpdateProductInDB(product *models.Product) error {
+  return database.DB.Save(product).Error
+}

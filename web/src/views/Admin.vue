@@ -65,24 +65,50 @@
       <div v-if="currentPage === 'users'" class="users-management">
         <!-- 搜索栏 -->
         <div class="search-bar">
-          <div class="search-item">
-            <label>用户名</label>
-            <input type="text" v-model="searchForm.username" placeholder="用户名">
-          </div>
-          <div class="search-item">
-            <label>昵称</label>
-            <input type="text" v-model="searchForm.nickname" placeholder="昵称">
-          </div>
-          <div class="search-item">
-            <label>手机号</label>
-            <input type="text" v-model="searchForm.phone" placeholder="手机号">
-          </div>
-          <div class="search-item">
-            <label>邮箱</label>
-            <input type="text" v-model="searchForm.email" placeholder="邮箱">
-          </div>
-          <button class="btn-search" @click="searchUsers">查询</button>
-          <button class="btn-reset" @click="resetSearch">重置</button>
+          <el-form :inline="true" :model="searchForm" class="search-form" style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+            <el-form-item label="用户名" style="margin-bottom: 0;">
+              <el-input 
+                v-model="searchForm.username" 
+                placeholder="请输入用户名" 
+                clearable
+                @keyup.enter="searchUsers"
+                style="width: 160px;"
+              />
+            </el-form-item>
+            <el-form-item label="昵称" style="margin-bottom: 0;">
+              <el-input 
+                v-model="searchForm.nickname" 
+                placeholder="请输入昵称" 
+                clearable
+                @keyup.enter="searchUsers"
+                style="width: 160px;"
+              />
+            </el-form-item>
+            <el-form-item label="手机号" style="margin-bottom: 0;">
+              <el-input 
+                v-model="searchForm.phone" 
+                placeholder="请输入手机号" 
+                clearable
+                @keyup.enter="searchUsers"
+                style="width: 160px;"
+              />
+            </el-form-item>
+            <el-form-item label="邮箱" style="margin-bottom: 0;">
+              <el-input 
+                v-model="searchForm.email" 
+                placeholder="请输入邮箱" 
+                clearable
+                @keyup.enter="searchUsers"
+                style="width: 160px;"
+              />
+            </el-form-item>
+            <el-form-item style="margin-bottom: 0;">
+              <el-button type="primary" @click="searchUsers">查询</el-button>
+            </el-form-item>
+            <el-form-item style="margin-bottom: 0;">
+              <el-button @click="resetSearch">重置</el-button>
+            </el-form-item>
+          </el-form>
         </div>
 
         <!-- 新增按钮 -->
@@ -114,113 +140,148 @@
           @success="handleEditSuccess"
         />
 
-        <!-- 用户列表表格 -->
-        <div class="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>头像</th>
-                <th>ID</th>
-                <th>用户名</th>
-                <th>昵称</th>
-                <th>手机号</th>
-                <th>邮箱</th>
-                <th>登录IP</th>
-                <th>登录时间</th>
-                <th>用户角色</th>
-                <th>启用</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="user in users" :key="user.ID">
-                <td>
-                  <img :src="user.avatar || 'https://via.placeholder.com/40'" class="avatar" alt="头像">
-                </td>
-                <td>{{ user.ID }}</td>
-                <td>{{ user.username }}</td>
-                <td>{{ user.nickname || '-' }}</td>
-                <td>{{ user.phone || '-' }}</td>
-                <td>{{ user.email || '-' }}</td>
-                <td>{{ formatIP(user.last_login_ip) || '-' }}</td>
-                <td>{{ formatDateTime(user.last_login_at) || '-' }}</td>
-                <td>
-                  <select v-model="user.role" @change="updateUserRole(user)" class="role-select">
-                    <option value="user">普通用户</option>
-                    <option value="admin">管理员</option>
-                  </select>
-                </td>
-                <td>
-                  <el-switch 
-                    v-model="user.enabled" 
-                    :active-value="true" 
-                    :inactive-value="false" 
-                    @change="(val) => switchEnable(user, val)" 
-                  />
-                </td>
-                <td>
-                  <button class="btn-edit" @click="showEditModalInfo(user)">编辑</button>
-                  <button class="btn-reset-pwd" @click="resetPassword(user)">重置密码</button>
-                  <button class="btn-delete" @click="showDeleteConfirm(user.ID, user.username)">删除</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <!-- 用户列表卡片 -->
+        <div class="user-list">
+          <div 
+            v-for="user in users" 
+            :key="user.ID" 
+            class="user-card"
+          >
+            <div class="user-avatar">
+              <img :src="user.avatar || 'https://via.placeholder.com/50'" :alt="user.username" />
+            </div>
+            <div class="user-info">
+              <div class="user-name-row">
+                <span class="username">@{{ user.username }}</span>
+                <el-tag :type="user.role === 'admin' ? 'warning' : 'info'" size="small">
+                  {{ user.role === 'admin' ? '管理员' : '普通用户' }}
+                </el-tag>
+              </div>
+              <div class="user-details">
+                <span class="detail-item">昵称: {{ user.nickname || '-' }}</span>
+                <span class="detail-item">手机号: {{ user.phone || '-' }}</span>
+                <span class="detail-item">邮箱: {{ user.email || '-' }}</span>
+              </div>
+              <div class="user-login-info">
+                <span class="detail-item">登录IP: {{ formatIP(user.last_login_ip) || '-' }}</span>
+                <span class="detail-item">登录时间: {{ formatDateTime(user.last_login_at) || '-' }}</span>
+              </div>
+            </div>
+            <div class="user-status">
+              <div class="status-row">
+                <span>状态:</span>
+                <el-switch 
+                  v-model="user.enabled" 
+                  :active-value="true" 
+                  :inactive-value="false" 
+                  @change="(val) => switchEnable(user, val)" 
+                />
+              </div>
+              <div class="role-row">
+                <span>角色:</span>
+                <el-select v-model="user.role" @change="updateUserRole(user)" style="width: 100px;">
+                  <el-option label="普通用户" value="user"></el-option>
+                  <el-option label="管理员" value="admin"></el-option>
+                </el-select>
+              </div>
+            </div>
+            <div class="user-actions">
+              <el-button size="small" type="primary" @click="showEditModalInfo(user)">编辑</el-button>
+              <el-button size="small" type="warning" @click="resetPassword(user)">重置密码</el-button>
+              <el-button size="small" type="danger" @click="showDeleteConfirm(user.ID, user.username)">删除</el-button>
+            </div>
+          </div>
         </div>
 
         <!-- 分页 -->
-        <div class="pagination">
-          <span>共 {{ total }} 条</span>
-          <select v-model="pageSize" @change="loadUsers">
-            <option :value="10">10条/页</option>
-            <option :value="20">20条/页</option>
-            <option :value="50">50条/页</option>
-          </select>
-          <button @click="prevPage" :disabled="currentPage <= 1">上一页</button>
-          <span>{{ currentPage }}</span>
-          <button @click="nextPage" :disabled="currentPageNum >= totalPages">下一页</button>
-          <span>前往</span>
-          <input type="number" v-model="goPage" @keyup.enter="goToPage" min="1" :max="totalPages">
-          <span>页</span>
-        </div>
+        <el-pagination
+          @size-change="handleSizeChange"
+          @current-change="handleCurrentChange"
+          :current-page="currentPageNum"
+          :page-sizes="[10, 20, 50]"
+          :page-size="pageSize"
+          layout="total, sizes, prev, pager, next, jumper"
+          :total="total"
+          style="float: right; margin-top: 20px;"
+        />
       </div>
 
       <!-- 商品管理 -->
       <div v-if="currentPage === 'products'" class="products-management">
-        <div class="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>名称</th>
-                <th>价格</th>
-                <th>库存</th>
-                <th>状态</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="product in products" :key="product.ID">
-                <td>{{ product.ID }}</td>
-                <td>{{ product.Name }}</td>
-                <td>¥{{ product.Price }}</td>
-                <td>{{ product.Stock }}</td>
-                <td>
-                  <span :class="product.Status === 'active' ? 'status-active' : 'status-inactive'">
-                    {{ product.Status === 'active' ? '上架' : '下架' }}
-                  </span>
-                </td>
-                <td>
-                  <button class="btn-edit" @click="editProduct(product)">编辑</button>
-                  <button class="btn-toggle" @click="toggleProductStatus(product.ID)">
-                    {{ product.Status === 'active' ? '下架' : '上架' }}
-                  </button>
-                  <button class="btn-delete" @click="deleteProduct(product.ID)">删除</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <!-- 顶部工具栏 -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <div style="display: flex; align-items: center; gap: 15px;">
+            <el-checkbox @change="handleSelectAll">全选</el-checkbox>
+            <el-button type="primary" @click="showAddProductModal = true">+ 新增商品</el-button>
+            <el-select v-model="statusFilter" @change="handleStatusChange" placeholder="筛选状态" style="width: 120px;">
+              <el-option label="全部" value="all"></el-option>
+              <el-option label="上架" value="active"></el-option>
+              <el-option label="下架" value="inactive"></el-option>
+            </el-select>
+          </div>
+          <div style="color: #666; font-size: 14px;">已选择 {{ selectedProducts.length }} 件商品</div>
         </div>
+
+        <!-- 新增/编辑商品模态框 -->
+        <AddProductModal 
+          :visible="showAddProductModal" 
+          :product="editProductInfo"
+          @close="handleCloseProductModal"
+          @success="handleProductSuccess"
+        />
+
+        <!-- 商品列表卡片 -->
+        <div class="product-list">
+          <div 
+            v-for="product in products" 
+            :key="product.ID" 
+            class="product-card"
+            :class="{ selected: selectedProducts.includes(product.ID) }"
+          >
+            <div class="product-checkbox">
+              <el-checkbox 
+                v-model="product.selected" 
+                @change="toggleProductSelect(product.ID)"
+              ></el-checkbox>
+            </div>
+            <div class="product-image">
+              <img 
+                :src="product.ImageURL || 'https://via.placeholder.com/120'" 
+                :alt="product.Name"
+              />
+            </div>
+            <div class="product-info">
+              <div class="product-name">{{ product.Name }}</div>
+              <div class="product-desc">{{ product.Description }}</div>
+            </div>
+            <div class="product-price">¥{{ product.Price.toFixed(2) }}</div>
+            <div class="product-stock">{{ product.Stock }}件</div>
+            <div class="product-status">
+              <el-tag :type="getStockStatus(product.Stock).type">
+                {{ getStockStatus(product.Stock).text }}
+              </el-tag>
+            </div>
+            <div class="product-actions">
+              <el-button size="small" type="primary" @click="editProduct(product)">编辑</el-button>
+              <el-button size="small" type="warning" @click="toggleProductStatus(product.ID)">
+                {{ product.Status === 'active' ? '下架' : '上架' }}
+              </el-button>
+              <el-button size="small" type="danger" @click="deleteProduct(product.ID)">删除</el-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分页 -->
+        <el-pagination
+          @size-change="handleProductSizeChange"
+          @current-change="handleProductCurrentChange"
+          :current-page="productPageNum"
+          :page-sizes="[10, 20, 50]"
+          :page-size="productPageSize"
+          layout="total, sizes, prev, pager, next, jumper"
+          :total="productTotal"
+          style="float: right; margin-top: 20px;"
+        />
       </div>
     </main>
   </div>
@@ -231,6 +292,7 @@ import { ref, onMounted, computed } from 'vue'
 import AddUserModal from '@/components/AddUserModal.vue'
 import DeleteConfirmModal from '@/components/DeleteConfirmModal.vue'
 import EditUserModal from '@/components/EditUserModal.vue'
+import AddProductModal from '@/components/AddProductModal.vue'
 
 const currentPage = ref('dashboard')
 const stats = ref({
@@ -241,6 +303,17 @@ const stats = ref({
 })
 const users = ref([])
 const products = ref([])
+
+// 商品管理分页
+const productPageNum = ref(1)
+const productPageSize = ref(10)
+const productTotal = ref(0)
+
+// 商品选择
+const selectedProducts = ref([])
+
+// 商品状态筛选
+const statusFilter = ref('all')
 
 // 新增用户模态框
 const showAddModal = ref(false)
@@ -253,6 +326,10 @@ const deleteUsername = ref('')
 // 编辑用户模态框
 const showEditModal = ref(false)
 const editUserInfo = ref({})
+
+// 商品管理模态框
+const showAddProductModal = ref(false)
+const editProductInfo = ref({})
 
 // 搜索表单
 const searchForm = ref({
@@ -347,6 +424,64 @@ const goToPage = () => {
   }
 }
 
+// 用户管理分页方法
+const handleSizeChange = (val) => {
+  pageSize.value = val
+  currentPageNum.value = 1
+  loadUsers()
+}
+
+const handleCurrentChange = (val) => {
+  currentPageNum.value = val
+  loadUsers()
+}
+
+// 商品管理分页方法
+const handleProductSizeChange = (val) => {
+  productPageSize.value = val
+  productPageNum.value = 1
+  loadProducts()
+}
+
+const handleProductCurrentChange = (val) => {
+  productPageNum.value = val
+  loadProducts()
+}
+
+// 状态筛选方法
+const handleStatusChange = () => {
+  productPageNum.value = 1
+  loadProducts()
+}
+
+// 商品选择方法
+const handleSelectAll = (val) => {
+  if (val) {
+    selectedProducts.value = products.value.map(p => p.ID)
+    products.value.forEach(p => p.selected = true)
+  } else {
+    selectedProducts.value = []
+    products.value.forEach(p => p.selected = false)
+  }
+}
+
+const toggleProductSelect = (id) => {
+  const index = selectedProducts.value.indexOf(id)
+  if (index > -1) {
+    selectedProducts.value.splice(index, 1)
+  } else {
+    selectedProducts.value.push(id)
+  }
+}
+
+const getStockStatus = (stock) => {
+  if (stock <= 10) {
+    return { type: 'danger', text: '预警' }
+  } else {
+    return { type: 'success', text: '正常' }
+  }
+}
+
 const switchEnable = async (user, newVal) => {
   const enableValue = newVal ? 1 : 2
   
@@ -399,10 +534,20 @@ const resetPassword = async (user) => {
 
 const loadProducts = async () => {
   try {
-    const response = await fetch('/api/product')
-    products.value = await response.json()
+    const response = await fetch(`/api/product?page=${productPageNum.value}&size=${productPageSize.value}&status=${statusFilter.value}`)
+    const result = await response.json()
+    products.value = result.data || []
+    productTotal.value = result.total || 0
   } catch (error) {
-    console.error('加载商品列表失败:', error)
+    console.error('加载商品失败:', error)
+  }
+}
+
+// 确保handleStatusChange方法存在
+if (typeof handleStatusChange !== 'function') {
+  const handleStatusChange = () => {
+    productPageNum.value = 1
+    loadProducts()
   }
 }
 
@@ -472,26 +617,70 @@ const editUser = (user) => {
 }
 
 const toggleProductStatus = async (productId) => {
+  // 找到对应的商品
+  const product = products.value.find(p => p.ID === productId)
+  if (!product) return
+  
+  const newStatus = product.Status === 'active' ? 'inactive' : 'active'
+  const statusText = newStatus === 'active' ? '上架' : '下架'
+  
+  // 显示确认对话框
+  if (!confirm(`确定要将该商品${statusText}吗？`)) {
+    return
+  }
+  
   try {
-    await fetch(`/api/admin/products/${productId}/status`, { method: 'POST' })
-    loadProducts()
+    const response = await fetch(`/api/admin/products/${productId}/status`, { method: 'POST' })
+    
+    if (response.ok) {
+      // 直接更新前端状态，不需要重新加载整个列表
+      product.Status = newStatus
+      alert(`商品已${statusText}`)
+    } else {
+      const result = await response.json().catch(() => ({ error: 'Unknown error' }))
+      alert(result.error || `${statusText}失败`)
+    }
   } catch (error) {
     console.error('切换商品状态失败:', error)
+    alert(`${statusText}失败`)
   }
 }
 
 const deleteProduct = async (productId) => {
-  if (!confirm('确定删除该商品吗？')) return
+  if (!confirm('确定删除该商品吗？')) {
+    return
+  }
+  
   try {
-    await fetch(`/api/admin/products/${productId}`, { method: 'DELETE' })
-    products.value = products.value.filter(p => p.ID !== productId)
+    const response = await fetch(`/api/admin/products/${productId}`, { method: 'DELETE' })
+    
+    if (response.ok) {
+      // 从前端列表中移除
+      products.value = products.value.filter(p => p.ID !== productId)
+      productTotal.value--
+      alert('商品已删除')
+    } else {
+      const result = await response.json().catch(() => ({ error: 'Unknown error' }))
+      alert(result.error || '删除失败')
+    }
   } catch (error) {
     console.error('删除商品失败:', error)
+    alert('删除失败')
   }
 }
 
 const editProduct = (product) => {
-  alert(`编辑商品: ${product.Name}`)
+  editProductInfo.value = { ...product }
+  showAddProductModal.value = true
+}
+
+const handleCloseProductModal = () => {
+  showAddProductModal.value = false
+  editProductInfo.value = {}
+}
+
+const handleProductSuccess = () => {
+  loadProducts()
 }
 
 const formatDateTime = (dateStr) => {
@@ -618,6 +807,192 @@ const logout = () => {
 .users-management,
 .products-management {
   padding: 20px;
+}
+
+/* 商品卡片样式 */
+.product-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.product-card {
+  display: flex;
+  align-items: center;
+  padding: 15px 20px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+}
+
+.product-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.product-card.selected {
+  background: #f5f7fa;
+  border: 1px solid #409eff;
+}
+
+.product-checkbox {
+  margin-right: 15px;
+}
+
+.product-image {
+  width: 80px;
+  height: 80px;
+  margin-right: 20px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.product-info {
+  flex: 1;
+  min-width: 200px;
+}
+
+.product-name {
+  font-weight: 600;
+  margin-bottom: 5px;
+  color: #303133;
+}
+
+.product-desc {
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.product-price {
+  width: 120px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #e74c3c;
+  text-align: center;
+}
+
+.product-stock {
+  width: 100px;
+  text-align: center;
+  color: #606266;
+}
+
+.product-status {
+  width: 80px;
+  text-align: center;
+}
+
+.product-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: 20px;
+}
+
+/* 用户卡片样式 */
+.user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.user-card {
+  display: flex;
+  align-items: center;
+  padding: 15px 20px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.user-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.user-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-info {
+  flex: 1;
+  min-width: 300px;
+}
+
+.user-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.username {
+  font-weight: 600;
+  font-size: 16px;
+  color: #303133;
+}
+
+.user-details,
+.user-login-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  font-size: 13px;
+  color: #606266;
+}
+
+.detail-item {
+  display: flex;
+  align-items: center;
+}
+
+.user-status {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 15px;
+  background: #f5f7fa;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.status-row,
+.role-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #606266;
+}
+
+.user-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .table-container {
